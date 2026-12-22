@@ -1,0 +1,24 @@
+# Optional Edge ARM64 Dockerfile for NVIDIA Jetson Orin Nano Super (8GB Unified RAM)
+# Adjust the JetPack L4T base tag to match your flashed JetPack version.
+FROM nvcr.io/nvidia/l4t-jetpack:r36.3.0
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY configs ./configs
+
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pip && rm -rf /var/lib/apt/lists/* \
+    && pip3 install --upgrade pip \
+    && pip3 install .
+
+RUN mkdir -p /app/data /app/artifacts/serving
+
+EXPOSE 8000
+
+# Strictly 1 worker process to avoid duplicating models inside 8GB unified RAM
+CMD ["uvicorn", "src.backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

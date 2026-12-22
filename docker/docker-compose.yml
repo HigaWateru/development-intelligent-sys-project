@@ -1,0 +1,31 @@
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.pc
+    container_name: cxr-moh-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - ENGINE_MODE=${ENGINE_MODE:-mock}
+      - ENABLE_VLM=${ENABLE_VLM:-false}
+      - SAVE_INFERENCE_ARTIFACTS=false
+      - MODEL_BUNDLE_DIR=/app/artifacts/serving
+      - SQLITE_DB_PATH=/app/data/reports.db
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+    volumes:
+      - ../artifacts/serving:/app/artifacts/serving:ro
+      - ../data:/app/data
+      - ../configs:/app/configs:ro
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.frontend
+    container_name: cxr-moh-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped

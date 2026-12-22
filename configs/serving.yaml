@@ -1,0 +1,16 @@
+# Default Serving Configuration (referenced in docs/spec.md)
+serving:
+  workers: 1
+  max_queue_size: 3
+  inference_timeout_s: 60
+  heatmap_max_size: 512
+  enable_vlm: false
+  save_inference_artifacts: false
+  limits:
+    max_dicom_mb: 25
+    max_image_mb: 15
+
+jetson_targets:
+  max_ram_mb_with_vlm: 5500
+  max_ram_mb_classifier_only: 2500
+  stage1_latency_budget_ms: 500

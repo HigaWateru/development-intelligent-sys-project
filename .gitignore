@@ -1,0 +1,44 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment & secrets
+.env
+.env.local
+
+# Databases & logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+data/*.db
+data/*.sqlite*
+data/raw/
+data/processed/
+
+# Model artifacts (ignore heavy weights, keep README/configs)
+artifacts/serving/*
+!artifacts/serving/README.md
+artifacts/mlruns/
+mlruns/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.local
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

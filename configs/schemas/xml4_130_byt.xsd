@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           elementFormDefault="qualified">
+
+    <!-- Schema kiểm tra cấu trúc XML Bảng 4 (XML4) - Chỉ tiêu chi tiết dịch vụ cận lâm sàng
+         theo Quyết định 130/QĐ-BYT ngày 18/01/2023 của Bộ Y tế -->
+
+    <xs:simpleType name="NgayKQType">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="\d{12}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="NonEmptyString">
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="ChiTietCLSType">
+        <xs:sequence>
+            <xs:element name="MA_LK" type="NonEmptyString"/>
+            <xs:element name="STT" type="xs:positiveInteger"/>
+            <xs:element name="MA_DICH_VU" type="NonEmptyString"/>
+            <xs:element name="MA_CHI_SO" type="NonEmptyString"/>
+            <xs:element name="TEN_CHI_SO" type="NonEmptyString"/>
+            <xs:element name="GIA_TRI" type="xs:string"/>
+            <xs:element name="DON_VI_DO" type="xs:string"/>
+            <xs:element name="MO_TA" type="xs:string"/>
+            <xs:element name="KET_LUAN" type="xs:string"/>
+            <xs:element name="NGAY_KQ" type="NgayKQType"/>
+            <xs:element name="MA_BS_DOC_KQ" type="xs:string"/>
+            <xs:element name="DU_PHONG" type="xs:string"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:element name="DS_CHI_TIET_CLS">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="CHI_TIET_CLS" type="ChiTietCLSType" minOccurs="1" maxOccurs="unbounded"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+</xs:schema>
