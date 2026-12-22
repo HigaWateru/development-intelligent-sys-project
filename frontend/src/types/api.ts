@@ -1,5 +1,24 @@
 export type ReportStatus = "preliminary" | "final" | "amended";
 export type ReportSource = "vlm" | "template_fallback" | "disabled";
+export type ReportSection = "findings" | "impression";
+
+export type ErrorCode =
+  | "INVALID_IMAGE_FORMAT"
+  | "INVALID_DICOM_FILE"
+  | "IMAGE_TOO_LARGE"
+  | "QUEUE_FULL"
+  | "MODEL_NOT_READY"
+  | "INFERENCE_TIMEOUT"
+  | "REPORT_NOT_FOUND"
+  | "REPORT_NOT_FINALIZED"
+  | "SCHEMA_VALIDATION_FAILED"
+  | "INTERNAL_ERROR";
+
+export interface HealthResponse {
+  status: "alive";
+  uptime_s: number;
+  version: string;
+}
 
 export interface ReadyResponse {
   status: "ready" | "not_ready";
@@ -13,21 +32,25 @@ export interface ReadyResponse {
   engine_mode: string;
 }
 
+export interface ClassifierMetadata {
+  architecture: string;
+  runtime: string;
+  input_size: number[];
+  labels: string[];
+  thresholds: Record<string, number>;
+}
+
+export interface VlmMetadata {
+  enabled: boolean;
+  model_name: string | null;
+  runtime: string | null;
+  max_new_tokens: number;
+}
+
 export interface ModelMetadata {
   bundle_version: string;
-  classifier: {
-    architecture: string;
-    runtime: string;
-    input_size: number[];
-    labels: string[];
-    thresholds: Record<string, number>;
-  };
-  vlm: {
-    enabled: boolean;
-    model_name: string | null;
-    runtime: string | null;
-    max_new_tokens: number;
-  };
+  classifier: ClassifierMetadata;
+  vlm: VlmMetadata;
 }
 
 export interface DiseasePrediction {
@@ -37,6 +60,12 @@ export interface DiseasePrediction {
   probability: number;
   threshold: number;
   positive: boolean;
+}
+
+export interface ClassificationResult {
+  predictions: DiseasePrediction[];
+  heatmap_base64: string | null;
+  latency_ms: number;
 }
 
 export interface DicomMetadata {
@@ -60,6 +89,7 @@ export interface ReportContent {
   impression_en: string;
   mo_ta_vi: string;
   ket_luan_vi: string;
+  raw_text: string;
   source: ReportSource;
   ttft_ms: number | null;
   latency_ms: number;
@@ -68,6 +98,20 @@ export interface ReportContent {
 export interface ExportUrls {
   xml130: string;
   fhir_json: string;
+}
+
+export interface DiagnoseResponse {
+  request_id: string;
+  report_id: string;
+  status: ReportStatus;
+  dicom_metadata: DicomMetadata;
+  classification: ClassificationResult;
+  report: ReportContent;
+  icd10_codes: string[];
+  export_urls: ExportUrls;
+  fhir_bundle: Record<string, unknown> | null;
+  total_latency_ms: number;
+  model_bundle_version: string;
 }
 
 export interface AuditLogEntry {
@@ -161,7 +205,7 @@ export interface SseClassificationEvent {
 
 export interface SseTokenEvent {
   token: string;
-  section: "findings" | "impression";
+  section: ReportSection;
 }
 
 export interface SseCompleteEvent {
@@ -182,8 +226,17 @@ export interface SseErrorEvent {
 
 export interface ApiErrorEnvelope {
   error: {
-    code: string;
+    code: ErrorCode | string;
     message: string;
     request_id: string;
   };
+}
+
+export type PipelineStageState = "idle" | "active" | "done" | "warn" | "error";
+
+export interface PipelineProgress {
+  stage0: PipelineStageState;
+  stage1: PipelineStageState;
+  stage2: PipelineStageState;
+  stage3: PipelineStageState;
 }
