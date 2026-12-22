@@ -7,9 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from src.backend.app import create_app
-from src.core.config import Settings
-from src.core.errors import AppError, ErrorCode
+from backend.app import create_app
+from backend.core.config import Settings
+from backend.core.errors import AppError, ErrorCode
 from tests.fixtures.dicom_factory import build_synthetic_dicom
 
 
@@ -132,14 +132,73 @@ def test_diagnose_dicom_review_and_export_flow(client: TestClient) -> None:
     assert "application/fhir+json" in r_fhir.headers["content-type"]
     assert r_fhir.json()["resourceType"] == "Bundle"
 
-    # List reports & fetch single report with audit trail
-    r_list = client.get("/api/v1/reports?status=final")
+    # List reports (filter by status & patient_id) & fetch single report with audit trail
+    r_list = client.get("/api/v1/reports?status=final&patient_id=ANON_PT_001")
     assert r_list.status_code == 200
     assert r_list.json()["total"] == 1
 
+    r_list_empty = client.get("/api/v1/reports?patient_id=NO_SUCH_PATIENT")
+    assert r_list_empty.status_code == 200
+    assert r_list_empty.json()["total"] == 0
+
     r_get = client.get(f"/api/v1/reports/{report_id}")
     assert r_get.status_code == 200
-    assert len(r_get.json()["audit_logs"]) == 2
+    actions = [entry["action"] for entry in r_get.json()["audit_logs"]]
+    assert "ai_generated" in actions
+    assert "doctor_review_final" in actions
+    assert "exported_xml130" in actions
+    assert "exported_fhir_json" in actions
+
+
+def test_review_requires_physician_code_and_generate_report_false(
+    client: TestClient,
+) -> None:
+    png_bytes = _make_png_bytes(128, 128)
+    r_diag = client.post(
+        "/api/v1/diagnose",
+        files={"file": ("fast.png", png_bytes, "image/png")},
+        data={"ma_lk": "LK_FAST_01", "generate_report": "false"},
+    )
+    assert r_diag.status_code == 200
+    data = r_diag.json()
+    assert data["report"]["source"] == "disabled"
+    assert data["classification"]["heatmap_base64"].startswith("data:image/png;base64,")
+
+    report_id = data["report_id"]
+    r_bad_review = client.patch(
+        f"/api/v1/reports/{report_id}/review",
+        json={
+            "mo_ta_vi": "Phổi sáng đều.",
+            "ket_luan_vi": "Bình thường.",
+            "icd10_codes": ["Z00.0"],
+            "ma_bs_doc_kq": "   ",
+            "status": "final",
+        },
+    )
+    assert r_bad_review.status_code == 422
+
+
+def test_enable_vlm_false_uses_vietnamese_template_fallback(tmp_path: Path) -> None:
+    settings = Settings(
+        engine_mode="mock",
+        enable_vlm=False,
+        save_inference_artifacts=False,
+        sqlite_db_path=str(tmp_path / "no_vlm.db"),
+        moh_catalog_path="configs/moh_catalog.yaml",
+        xml4_xsd_path="configs/schemas/xml4_130_byt.xsd",
+    )
+    app = create_app(settings=settings)
+    with TestClient(app) as tc:
+        res = tc.post(
+            "/api/v1/diagnose",
+            files={"file": ("cxr.png", _make_png_bytes(128, 128), "image/png")},
+            data={"ma_lk": "LK_NOVLM"},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["report"]["source"] == "template_fallback"
+        assert body["report"]["mo_ta_vi"]
+        assert body["report"]["ket_luan_vi"]
 
 
 def test_diagnose_stream_sse_sequence(client: TestClient) -> None:
@@ -165,7 +224,7 @@ def test_diagnose_stream_sse_sequence(client: TestClient) -> None:
 def test_report_not_found_and_queue_full() -> None:
     import asyncio
 
-    from src.backend.concurrency import InferenceQueueGuard
+    from backend.concurrency import InferenceQueueGuard
 
     async def _exercise_queue() -> None:
         guard = InferenceQueueGuard(max_queue_size=1)

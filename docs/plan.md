@@ -8,12 +8,12 @@
 **Mục tiêu:** Cả AI và Backend đều có thể bắt tay vào code độc lập ngay sau tuần 1; chốt cứng định dạng DICOM, ICD-10, XML4 và FHIR R4.
 
 ### Việc chung & Backend Track (Tuần 1)
-1. **Scaffold cấu trúc thư mục repo & Shared Core (`src/core/`, `src/pipeline/`, `configs/`):**
+1. **Scaffold cấu trúc thư mục repo & Shared Core (`backend/core/`, `backend/pipeline/`, `configs/`):**
    - Định nghĩa Pydantic schemas dùng chung (`ClassificationResult`, `DiseasePrediction`, `ReportResult`, `ReportStreamChunk`, `DicomMetadata`, `MohReportRecord`, `ReviewRequest`, `ApiError`).
    - Định nghĩa `BaseInferenceEngine` (bổ sung `cancel_event: threading.Event | None = None` cho `stream_report`) và cài đặt **`MockInferenceEngine`**.
    - Tạo **`configs/moh_catalog.yaml`** (ánh xạ 14 nhãn CheXpert/IU X-Ray ↔ tên tiếng Việt ↔ mã ICD-10 BYT ↔ mã DVKT CĐHA mặc định).
    - Tạo **`configs/schemas/xml4_130_byt.xsd`** (schema kiểm tra định dạng XML4 theo Quyết định 130/QĐ-BYT).
-   - Thiết kế **SQLite schema (`src/storage/`)** cho lưu trữ nhẹ (`reports`, `audit_logs` — không lưu ảnh X-quang gốc).
+   - Thiết kế **SQLite schema (`backend/storage/`)** cho lưu trữ nhẹ (`reports`, `audit_logs` — không lưu ảnh X-quang gốc).
    - Cài đặt bộ test khung `pytest` + linter `ruff` + `docker/Dockerfile.pc` (`x86_64`).
 
 ### AI / Model Track (Tuần 1)
@@ -40,13 +40,13 @@
    - Production export (`artifacts/serving/classifier/`): dual-output ONNX `(logits, last_conv_feature_map)` + `cam_weights.npy` cho CNN (**gradient-free CAM**), hoặc attention weights / token map cho `ViT` (**`Attention Rollout`**), kèm `labels.json`, `thresholds.json`, `preprocess.json`.
 
 ### Backend Track (Tuần 2)
-1. **Xây dựng Tầng Chuẩn hoá Bộ Y tế (`src/standards/`):**
+1. **Xây dựng Tầng Chuẩn hoá Bộ Y tế (`backend/standards/`):**
    - `dicom_handler.py`: Đọc `.dcm` (`pydicom`), xử lý `MONOCHROME1` → `MONOCHROME2`, `RescaleSlope`/`Intercept`, `WindowCenter`/`WindowWidth` (fallback percentile `1%–99%`), trích metadata, ẩn danh PHI (`DICOM PS3.15`).
    - `icd10_mapper.py`: Ánh xạ nhãn dự đoán sang tiếng Việt + mã ICD-10 + mã DVKT BYT từ `configs/moh_catalog.yaml`.
    - `vn_report_template.py`: Sinh bản nháp `MO_TA` / `KET_LUAN` tiếng Việt chuẩn từ nhãn dương tính (hoạt động ngay khi `ENABLE_VLM=false`).
    - `xml130_exporter.py`: Xuất `XML4` UTF-8 bọc `<![CDATA[...]]>` và validate bằng `configs/schemas/xml4_130_byt.xsd`.
    - `fhir_exporter.py`: Xuất `HL7 FHIR R4 Bundle` (`ImagingStudy`, `Observation`, `DiagnosticReport`) validate bằng `fhir.resources`.
-2. **Xây dựng `FastAPI` Core & SQLite Storage (`src/backend/`, `src/storage/`):**
+2. **Xây dựng `FastAPI` Core & SQLite Storage (`backend/`, `backend/storage/`):**
    - Endpoints hệ thống: `GET /health`, `GET /ready`, `GET /api/v1/models`, `GET /api/v1/catalog/icd10`.
    - Endpoints chẩn đoán: `POST /api/v1/diagnose` và `POST /api/v1/diagnose/stream` (SSE: `metadata` → `classification` → `report_token` → `report_complete`).
    - Endpoints nghiệp vụ y tế: `GET /api/v1/reports`, `GET /api/v1/reports/{report_id}`, `PATCH /api/v1/reports/{report_id}/review` (`preliminary` → `final`), `GET /api/v1/reports/{report_id}/export?format=xml130|fhir_json&allow_preliminary=false`.
@@ -92,7 +92,7 @@
 
 1. **Đóng gói & Verify Primary Deployment (`docker/Dockerfile.pc`, `docker-compose.yml`):**
    - Chạy đồng bộ Backend + Frontend (+ MLflow nếu cần) trên `x86_64`, kiểm thử cả hai chế độ `ENABLE_VLM=true` và `ENABLE_VLM=false`.
-2. **Tối ưu & Lượng tử hóa Model cho Jetson (`src/edge/`):**
+2. **Tối ưu & Lượng tử hóa Model cho Jetson (`ai/edge/`):**
    - Nhánh 1: Classifier ONNX Runtime GPU (FP16) hoặc TensorRT + dual-output CAM ($\le 350\text{ MB}$ RAM).
    - Nhánh 2: Lượng tử hóa VLM đã merge LoRA xuống **4-bit** (`AWQ` / `MLC-LLM` / `llama.cpp` mmproj / `TensorRT-LLM` tùy bản JetPack).
    - Đo lại `AUC-ROC`, `ROUGE-L`, `CheXbert F1` sau lượng tử hóa.
@@ -121,5 +121,5 @@
 ## Điểm Bắt đầu Ngay Bây giờ
 Để khởi động **Giai đoạn 0** cho cả 2 team (AI + Backend), các bước làm tiếp theo ngay trong repo này là:
 1. Kiểm tra cấu hình Python/GPU trên PC hiện tại (và phiên bản JetPack nếu có Jetson).
-2. Scaffold cấu trúc thư mục (`configs/moh_catalog.yaml`, `configs/schemas/xml4_130_byt.xsd`, `src/core/`, `src/pipeline/`, `src/standards/`, `src/storage/`, `src/backend/`, `tests/fixtures/`) kèm Pydantic schemas + `MockInferenceEngine` + `FastAPI` skeleton để đội Backend triển khai ngay luồng chuẩn hoá Bộ Y tế.
+2. Scaffold cấu trúc thư mục (`configs/moh_catalog.yaml`, `configs/schemas/xml4_130_byt.xsd`, `backend/`, `frontend/`, `ai/`, `tests/fixtures/`) kèm Pydantic schemas + `MockInferenceEngine` + `FastAPI` skeleton để đội Backend triển khai ngay luồng chuẩn hoá Bộ Y tế.
 3. Tạo pipeline tải và chia tập `IU X-Ray` theo `patient_id` để đội AI chạy baseline 4 model.

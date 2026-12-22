@@ -25,7 +25,7 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Lint with ruff
-        run: ruff check src tests
+        run: ruff check backend ai tests
 
       - name: Run pytest (API contract + DICOM + XML4 XSD + FHIR R4)
         run: pytest -v

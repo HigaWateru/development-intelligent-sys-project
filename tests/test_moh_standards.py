@@ -2,11 +2,11 @@ from pathlib import Path
 
 from lxml import etree
 
-from src.core.schemas import DicomMetadata, DiseasePrediction, MohReportRecord
-from src.standards.fhir_exporter import export_fhir_r4_bundle
-from src.standards.icd10_mapper import Icd10Mapper
-from src.standards.vn_report_template import build_vietnamese_template_report
-from src.standards.xml130_exporter import Xml130Exporter
+from backend.core.schemas import DicomMetadata, DiseasePrediction, MohReportRecord
+from backend.standards.fhir_exporter import export_fhir_r4_bundle
+from backend.standards.icd10_mapper import Icd10Mapper
+from backend.standards.vn_report_template import build_vietnamese_template_report
+from backend.standards.xml130_exporter import Xml130Exporter
 
 CATALOG_PATH = Path("configs/moh_catalog.yaml")
 XSD_PATH = Path("configs/schemas/xml4_130_byt.xsd")

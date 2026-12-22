@@ -88,3 +88,39 @@ Mọi thay đổi đáng chú ý của dự án **CXR-MOH Diagnostic Platform** 
 ### Notes (Ghi chú)
 - **Phạm vi hiện tại:** Tác giả chỉ tập trung triển khai phần **Backend** (`src/core/`, `src/pipeline/`, `src/standards/`, `src/storage/`, `src/backend/`).
 - **Trạng thái Frontend:** Thư mục `frontend/` hiện chỉ là bản **demo do AI sinh ra** phục vụ minh hoạ và test nhanh API/SSE/xuất XML4 & FHIR R4, **chưa tích hợp** với bản Frontend chính thức do thành viên Frontend của nhóm đảm nhiệm.
+
+## [0.1.1] - 2026-12-22
+
+### Added (Hoàn thiện Backend tích hợp Model AI)
+- `src/pipeline/heatmap.py`: bổ sung XAI cho `ViT` gồm `compute_vit_attention_rollout` (hỗ trợ cả tensor attention 4D/5D) và `compute_vit_token_cam` (tự loại bỏ `[CLS]` token).
+- `src/pipeline/report_parser.py`: thêm `parse_radiology_report`, `StreamingSectionTracker` (tách `Findings`/`Impression` an toàn qua ranh giới token) và `build_vlm_prompt`.
+- `src/pipeline/vlm_runner.py`: thêm `OpenAICompatibleVlmRunner` tương thích `MLC-LLM`, `llama-server` (`llama.cpp`), `vLLM`, `Ollama` kèm `cancel_event` ngắt HTTP stream ngay khi client đóng SSE.
+- `src/pipeline/bundle.py`: bổ sung xác thực checksum SHA-256 (`verify_bundle_checksums`), kiểm tra nhãn theo `moh_catalog.yaml`, và CLI `python -m src.pipeline.bundle --validate ./artifacts/serving`.
+- `src/storage/interface.py`: thêm `ReportStoreProtocol` để dễ dàng thay SQLite bằng PostgreSQL về sau.
+- `tests/test_ai_integration.py`: kiểm thử `RealInferenceEngine` (TorchXRayVision `[-1024, 1024]` + CNN CAM), `ViT` XAI, checksum bundle, report parser/tracker, và VLM streaming/cancel.
+
+### Changed (Cập nhật)
+- `src/pipeline/onnx_engine.py`: hỗ trợ song song `normalize_mode="imagenet"` và `"torchxrayvision"`, tự động chọn XAI (`cam` / `attention_rollout` / `token_norm`), warm-up forward pass khi khởi động, và kiểm tra checksum tùy chọn (`VERIFY_BUNDLE_CHECKSUMS`).
+- `src/pipeline/factory.py` & `src/core/config.py` & `.env.example`: tự động kết nối `OpenAICompatibleVlmRunner` qua `VLM_API_URL`, `VLM_API_KEY`, `VLM_MODEL_NAME`.
+- `src/storage/database.py`: bật SQLite WAL + foreign keys, thêm cột/index `patient_id` (kèm auto-migration `ALTER TABLE` cho DB cũ), và thêm `add_audit_log(...)`.
+- `src/backend/service.py` & `src/backend/routers/reports.py` & `src/core/schemas.py`: hỗ trợ lọc `GET /api/v1/reports?patient_id=...`, chế độ nhanh `generate_report=false` (`source="disabled"`), thêm `raw_text`, bắt buộc `ma_bs_doc_kq` khi chốt `final`/`amended`, và ghi `audit_logs` cho mọi lần xuất `XML4`/`FHIR R4`.
+- `pyproject.toml`: chuyển `httpx>=0.27` sang `dependencies` chính cho `OpenAICompatibleVlmRunner`.
+- `artifacts/serving/README.md`: bổ sung đặc tả `manifest.json`, `preprocess.json`, shape dual-output ONNX cho cả 4 model CLO1, cấu hình VLM sidecar và lệnh CLI validate.
+
+## [0.2.0] - 2026-12-22
+
+### Changed (Tái cấu trúc thư mục đối xứng `backend/`, `frontend/`, `ai/`)
+- Loại bỏ thư mục bao ngoài `src/` gây bất đối xứng với `frontend/`, chuyển sang cấu trúc monorepo rõ ràng theo từng track:
+  - **`backend/`**: gom toàn bộ FastAPI (`main.py`, `app.py`, `concurrency.py`, `service.py`, `routers/`) cùng các package `core/`, `pipeline/`, `standards/`, `storage/`. Entrypoint mới: **`uvicorn backend.main:app --workers 1`**.
+  - **`frontend/`**: giữ nguyên cấu trúc chuẩn Vite (`frontend/src/`) — vẫn là bản demo do AI tạo.
+  - **`ai/`**: tách riêng khu vực huấn luyện & tối ưu offline cho đội AI (`ai/classification/`, `ai/report_gen/`, `ai/edge/`).
+- Cập nhật toàn bộ **25 file Python** (trong `backend/` và `tests/`) từ namespace `src.*` sang `backend.*`.
+- Cập nhật đóng gói & CI/CD:
+  - `pyproject.toml`: `include = ["backend*", "ai*"]`.
+  - `docker/Dockerfile.pc` & `docker/Dockerfile.jetson`: `COPY backend ./backend` và `CMD ["uvicorn", "backend.main:app", ...]`.
+  - `.github/workflows/ci.yml`: `ruff check backend ai tests`.
+- Đồng bộ đường dẫn & hướng dẫn trong `README.md`, `artifacts/serving/README.md`, `ai/*/README.md`, `docs/spec.md`, và `docs/plan.md`.
+- Lệnh kiểm tra model bundle mới: `python -m backend.pipeline.bundle --validate ./artifacts/serving --catalog ./configs/moh_catalog.yaml`.
+
+### Notes (Ghi chú)
+- Các mục `[0.1.0]` và `[0.1.1]` phía trên giữ nguyên đường dẫn `src/*` như lịch sử tại thời điểm ghi nhận.

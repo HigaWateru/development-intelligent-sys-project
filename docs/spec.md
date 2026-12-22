@@ -85,7 +85,7 @@ Hệ thống gồm **2 khối lớn tách biệt** (Training offline & Serving p
 
 ## 3. Hợp đồng Giao tiếp AI ↔ Backend (Model Bundle & Python Interface)
 
-Để **đội Backend triển khai song song ngay từ tuần đầu** mà không phải chờ AI train xong model, hai bên thống nhất tách bạch hoàn toàn: **AI Engine chỉ nhận ảnh đã tiền xử lý và trả dự đoán/văn bản thuần; mọi ánh xạ Bộ Y tế (DICOM, ICD-10, XML4, FHIR) nằm ở tầng Backend (`src/standards/`)**.
+Để **đội Backend triển khai song song ngay từ tuần đầu** mà không phải chờ AI train xong model, hai bên thống nhất tách bạch hoàn toàn: **AI Engine chỉ nhận ảnh đã tiền xử lý và trả dự đoán/văn bản thuần; mọi ánh xạ Bộ Y tế (DICOM, ICD-10, XML4, FHIR) nằm ở tầng Backend (`backend/standards/`)**.
 
 ### 3.1 Cấu trúc Model Bundle (`artifacts/serving/`)
 Backend đọc cấu hình từ biến môi trường `MODEL_BUNDLE_DIR` (mặc định `./artifacts/serving`):
@@ -105,7 +105,7 @@ artifacts/serving/
     └── prompt_template.txt        # Template prompt chuẩn (hỗ trợ biến {classifier_hints})
 ```
 
-### 3.2 Giao diện Python Engine (`src/pipeline/interface.py`)
+### 3.2 Giao diện Python Engine (`backend/pipeline/interface.py`)
 Backend chỉ gọi qua interface chuẩn (có sẵn **`MockInferenceEngine`** trả dữ liệu giả lập chuẩn schema cho giai đoạn phát triển Backend):
 
 ```python
@@ -131,7 +131,7 @@ class BaseInferenceEngine(Protocol):
 
 ---
 
-## 4. Chuẩn hoá Dữ liệu Y tế theo Bộ Y tế (Medical Standards Layer — `src/standards/`)
+## 4. Chuẩn hoá Dữ liệu Y tế theo Bộ Y tế (Medical Standards Layer — `backend/standards/`)
 
 Tầng này chịu trách nhiệm chuyển hoá ảnh X-quang và kết quả AI thành dữ liệu chuẩn theo quy định của **Bộ Y tế Việt Nam**, phục vụ liên thông PACS/HIS/EMR và giám định BHYT.
 
@@ -201,7 +201,7 @@ Sử dụng thư viện **`fhir.resources`** (xây dựng gốc trên **Pydantic
    - `result`: Tham chiếu tới danh sách `Observation`.
    - `imagingStudy`: Tham chiếu tới `ImagingStudy`.
 
-### 4.6 Quy trình Xác nhận Bác sĩ (Human-in-the-Loop) & Lưu trữ Nhẹ (`src/storage/`)
+### 4.6 Quy trình Xác nhận Bác sĩ (Human-in-the-Loop) & Lưu trữ Nhẹ (`backend/storage/`)
 - **Nguyên tắc an toàn y tế:** Mọi kết quả do AI tạo ra đều mặc định mang trạng thái **`preliminary`** (bản nháp gợi ý).
 - **Duyệt kết quả:** Bác sĩ xem ảnh X-quang + heatmap Grad-CAM, chỉnh sửa (nếu cần) `mo_ta_vi`, `ket_luan_vi`, danh sách `icd10_codes`, nhập `ma_bs_doc_kq`, rồi chốt **`final`** (hoặc **`amended`** nếu chỉnh sửa lại sau khi đã chốt).
 - **Lưu trữ siêu nhẹ:** Dùng **SQLite + `aiosqlite`** (`~15–20 MB` RAM) chỉ để lưu metadata ca chụp (đã ẩn danh tùy chọn), kết quả phân loại, văn bản báo cáo, mã ICD-10, trạng thái duyệt và lịch sử chỉnh sửa (audit trail) — **tuyệt đối không lưu ảnh X-quang gốc xuống đĩa khi `SAVE_INFERENCE_ARTIFACTS=false`**.
@@ -427,21 +427,26 @@ Sử dụng thư viện **`fhir.resources`** (xây dựng gốc trên **Pydantic
 │   ├── spec.md                 # Đặc tả kỹ thuật End-to-End (file này)
 │   └── plan.md                 # Kế hoạch triển khai song song AI + Backend + Edge
 ├── artifacts/                  # Thư mục local chứa model bundle (gitignore weights nặng)
-├── src/
+├── backend/                    # Backend Track (FastAPI + Chuẩn Bộ Y tế + AI Engine Adapter)
+│   ├── main.py                 # Entrypoint: uvicorn backend.main:app --workers 1
+│   ├── app.py                  # FastAPI app factory, lifespan, CORS, middleware
+│   ├── concurrency.py          # Semaphore(1) + bounded queue guard
+│   ├── service.py              # Stage 0 → 3 orchestration & SSE streaming
+│   ├── routers/                # /health, /ready, /models, /catalog/icd10, /diagnose, /reports, /export
 │   ├── core/                   # Config loader, logging, shared schemas & error codes
-│   ├── classification/         # Dataset, 4 models, train, eval, Grad-CAM/CAM
-│   ├── report_gen/             # Prompt builder, LoRA fine-tuning, eval NLG + CheXbert F1
-│   ├── edge/                   # Export ONNX/TensorRT, 4-bit quantization, Jetson benchmark
-│   ├── pipeline/               # BaseInferenceEngine, MockInferenceEngine, RealEngine
+│   ├── pipeline/               # BaseInferenceEngine, MockEngine, RealONNXEngine, VLM runner, bundle validator
 │   ├── standards/              # Lớp chuẩn hoá dữ liệu Bộ Y tế
 │   │   ├── dicom_handler.py    # Đọc .dcm (pydicom), MONOCHROME1/2, windowing, metadata, de-id
 │   │   ├── icd10_mapper.py     # Map nhãn AI → tên tiếng Việt + mã ICD-10 + mã DVKT BYT
 │   │   ├── vn_report_template.py # Fallback sinh MO_TA / KET_LUAN tiếng Việt khi tắt/lỗi VLM
 │   │   ├── xml130_exporter.py  # Xuất XML4 (QĐ 130/QĐ-BYT) + validate XSD
 │   │   └── fhir_exporter.py    # Xuất HL7 FHIR R4 Bundle (fhir.resources)
-│   ├── storage/                # SQLite nhẹ (aiosqlite): lưu phiếu, trạng thái duyệt & audit log
-│   └── backend/                # FastAPI app, routers (/health, /ready, /diagnose, /reports, /export)
+│   └── storage/                # ReportStoreProtocol & SQLite nhẹ (aiosqlite): lưu phiếu, duyệt & audit log
 ├── frontend/                   # UI (React + TypeScript + Vite): DICOM upload, Grad-CAM, duyệt BS, xuất XML4/FHIR
+├── ai/                         # AI Track (Offline Training & Edge Optimization)
+│   ├── classification/         # Dataset, 4 models, train, eval, Grad-CAM/CAM
+│   ├── report_gen/             # Prompt builder, LoRA fine-tuning, eval NLG + CheXbert F1
+│   └── edge/                   # Export ONNX/TensorRT, 4-bit quantization, Jetson benchmark
 ├── docker/
 │   ├── Dockerfile.pc           # Primary x86_64 Docker (phát triển, CI & sản phẩm bàn giao chính)
 │   ├── Dockerfile.jetson       # Optional ARM64 L4T Docker cho Jetson Orin Nano Super
