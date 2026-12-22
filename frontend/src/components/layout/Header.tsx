@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
-import type { AppTab } from "./Sidebar";
+import type { AppTab } from "../../types";
 
 interface HeaderProps {
   activeTab: AppTab;
