@@ -1,27 +1,13 @@
 import { useState } from "react";
-import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Code2,
-  Copy,
-  FileCode2,
-  FileJson,
-  History,
-  Printer,
-  ShieldAlert,
-  Sparkles,
-  UserCheck,
-} from "lucide-react";
-import { ApiError, exportReport } from "../api/client";
-import type {
-  AuditLogEntry,
-  ReportSource,
-  ReportStatus,
-} from "../types/api";
+import { Check, CheckCircle2, Copy, ShieldAlert, UserCheck } from "lucide-react";
+import { ApiError } from "../../lib/apiClient";
+import { downloadBlobFile } from "../../lib/formatters";
+import { exportReport } from "../../services/reportService";
+import type { AuditLogEntry, ReportSource, ReportStatus } from "../../types";
+import { AuditTrailTimeline } from "./AuditTrailTimeline";
+import { ExportActionsBar } from "./ExportActionsBar";
 import { ExportPreviewModal } from "./ExportPreviewModal";
+import { VlmInsightsCard } from "./VlmInsightsCard";
 
 interface DoctorReviewPanelProps {
   reportId: string | null;
@@ -44,23 +30,6 @@ interface DoctorReviewPanelProps {
   onRefreshReport: () => void;
   onError: (msg: string) => void;
   onSuccess: (msg: string) => void;
-}
-
-function formatAuditActionLabel(action: string): string {
-  switch (action) {
-    case "ai_generated":
-      return "Hệ thống AI sinh bản nháp";
-    case "doctor_review_final":
-      return "Bác sĩ ký xác nhận (Final)";
-    case "doctor_review_amended":
-      return "Bác sĩ hiệu chỉnh (Amended)";
-    case "exported_xml130":
-      return "Xuất XML4 (QĐ 130/QĐ-BYT)";
-    case "exported_fhir_json":
-      return "Xuất HL7 FHIR R4 Bundle";
-    default:
-      return action;
-  }
 }
 
 export function DoctorReviewPanel({
@@ -86,7 +55,6 @@ export function DoctorReviewPanel({
   onSuccess,
 }: DoctorReviewPanelProps) {
   const [physicianError, setPhysicianError] = useState<string | null>(null);
-  const [showAudit, setShowAudit] = useState(true);
   const [copiedId, setCopiedId] = useState(false);
   const [xmlConflictMsg, setXmlConflictMsg] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -147,13 +115,7 @@ export function DoctorReviewPanel({
           statusHeader: result.statusHeader,
         });
       } else {
-        const blob = new Blob([result.content], { type: result.contentType });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = result.filename;
-        a.click();
-        URL.revokeObjectURL(url);
+        downloadBlobFile(result.content, result.contentType, result.filename);
         onSuccess(`Đã tải xuống ${result.filename}`);
       }
       onRefreshReport();
@@ -245,45 +207,14 @@ export function DoctorReviewPanel({
         </div>
       )}
 
-      {/* Signature Soft Botanical Sage AI Insights Panel (VLM Stream) */}
-      {(isVlmStreaming || findingsEn || impressionEn) && (
-        <div className="rounded-[20px] bg-gradient-to-br from-[#E2EEDC] via-[#D8E7D0] to-[#CBE0C1] p-4 text-xs text-[#18211A] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] ring-1 ring-[#C0D6B6]">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="inline-flex items-center gap-1.5 font-bold text-[#1A2E1F]">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/80 text-[#255C3F] shadow-xs">
-                <Sparkles className="h-3.5 w-3.5" />
-              </span>
-              AI Insights — Báo cáo tiếng Anh (VLM Stream)
-            </p>
-            <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold text-[#23402A]">
-              {reportTtftMs !== null && (
-                <span className="rounded-full bg-white/70 px-2 py-0.5">
-                  TTFT: {Math.round(reportTtftMs)} ms
-                </span>
-              )}
-              {reportLatencyMs !== null && reportLatencyMs > 0 && (
-                <span className="rounded-full bg-white/70 px-2 py-0.5">
-                  Latency: {Math.round(reportLatencyMs)} ms
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="space-y-1.5 rounded-2xl bg-white/60 p-3 leading-relaxed text-[#223026] backdrop-blur-xs">
-            {(findingsEn || isVlmStreaming) && (
-              <p>
-                <strong className="text-[#142017]">Findings:</strong> {findingsEn}
-                {isVlmStreaming && !impressionEn && <span className="animate-stream-cursor" />}
-              </p>
-            )}
-            {impressionEn && (
-              <p>
-                <strong className="text-[#142017]">Impression:</strong> {impressionEn}
-                {isVlmStreaming && <span className="animate-stream-cursor" />}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
+      {/* Botanical Sage AI Insights Panel (VLM Stream) */}
+      <VlmInsightsCard
+        isVlmStreaming={isVlmStreaming}
+        reportTtftMs={reportTtftMs}
+        reportLatencyMs={reportLatencyMs}
+        findingsEn={findingsEn}
+        impressionEn={impressionEn}
+      />
 
       {/* Physician Review Form */}
       <div className="space-y-3">
@@ -365,137 +296,18 @@ export function DoctorReviewPanel({
       </div>
 
       {/* Audit Trail Timeline */}
-      {reportId && (
-        <div className="rounded-[20px] border border-[#E3E7DF] bg-[#F6F7F4]">
-          <button
-            type="button"
-            onClick={() => setShowAudit((v) => !v)}
-            className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-semibold text-[#2A312C] hover:text-[#181C19]"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <History className="h-3.5 w-3.5 text-[#2D6A4F]" />
-              Lịch sử kiểm duyệt (Audit Trail) — {auditLogs.length} sự kiện
-            </span>
-            {showAudit ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </button>
-          {showAudit && (
-            <div className="clinical-scroll max-h-40 space-y-1.5 overflow-y-auto border-t border-[#E3E7DF] px-3.5 py-2.5 text-[11px]">
-              {auditLogs.length === 0 ? (
-                <p className="text-[#737C75]">Chưa có bản ghi kiểm duyệt.</p>
-              ) : (
-                auditLogs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-[#E7EAE4]"
-                  >
-                    <div>
-                      <span className="font-semibold text-[#181C19]">
-                        {formatAuditActionLabel(log.action)}
-                      </span>
-                      <span className="ml-1.5 rounded-full bg-[#DCE9D5] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1E3624]">
-                        {log.actor}
-                      </span>
-                      {log.detail && (
-                        <p className="mt-0.5 font-mono text-[10px] text-[#6E7770]">{log.detail}</p>
-                      )}
-                    </div>
-                    <span className="font-mono text-[10px] text-[#868F88] tabular-nums">
-                      {new Date(log.created_at).toLocaleString("vi-VN")}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </div>
-      )}
+      {reportId && <AuditTrailTimeline auditLogs={auditLogs} />}
 
       {/* Export MOH Standards Bar */}
-      <div className="space-y-2.5 border-t border-[#EAEDE7] pt-3.5">
-        <span className="block text-[11px] font-bold uppercase tracking-wider text-[#5E6860]">
-          Xuất dữ liệu chuẩn Bộ Y tế &amp; In phiếu kết quả
-        </span>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={!reportId || isExporting}
-            onClick={() => void handleExport("xml130", true, false)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#181C19] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#2B322D] disabled:cursor-not-allowed disabled:bg-[#C6CCC3] disabled:text-[#5F6761]"
-          >
-            <FileCode2 className="h-3.5 w-3.5" />
-            Xem trước / Tải XML4
-          </button>
-
-          {status !== "preliminary" && (
-            <button
-              type="button"
-              disabled={!reportId || isExporting}
-              onClick={() => void handleExport("xml130", false, false)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE2D9] bg-white px-3.5 py-2 text-xs font-semibold text-[#2A312C] transition hover:bg-[#F2F4F0] disabled:opacity-40"
-            >
-              <Code2 className="h-3.5 w-3.5 text-[#2D6A4F]" />
-              Tải XML4 (.xml)
-            </button>
-          )}
-
-          {status === "preliminary" && (
-            <button
-              type="button"
-              disabled={!reportId || isExporting}
-              onClick={() => void handleExport("xml130", true, true)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition disabled:opacity-40 ${
-                xmlConflictMsg
-                  ? "bg-[#C48224] text-white ring-2 ring-[#EBD3A4] hover:bg-[#A66D1B]"
-                  : "border border-[#EBD3A4] bg-[#FBF3E2] text-[#8C5811] hover:bg-[#F5E8CB]"
-              }`}
-            >
-              <AlertTriangle className="h-3.5 w-3.5" />
-              Xem trước bản nháp (Demo)
-            </button>
-          )}
-
-          <button
-            type="button"
-            disabled={!reportId || isExporting}
-            onClick={() => void handleExport("fhir_json", true, status === "preliminary")}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#C2D8B8] bg-[#DCE9D5] px-3.5 py-2 text-xs font-semibold text-[#1E3624] transition hover:bg-[#CEE0C5] disabled:opacity-40"
-          >
-            <Code2 className="h-3.5 w-3.5" />
-            Xem FHIR R4
-          </button>
-
-          <button
-            type="button"
-            disabled={!reportId || isExporting}
-            onClick={() => void handleExport("fhir_json", false, status === "preliminary")}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#255C3F] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#1E4B33] disabled:opacity-40"
-          >
-            <FileJson className="h-3.5 w-3.5" />
-            Tải FHIR (.json)
-          </button>
-
-          <button
-            type="button"
-            disabled={!reportId}
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE2D9] bg-white px-3.5 py-2 text-xs font-semibold text-[#2A312C] transition hover:bg-[#F2F4F0] disabled:opacity-40"
-          >
-            <Printer className="h-3.5 w-3.5 text-[#5D665F]" />
-            In phiếu (PDF)
-          </button>
-        </div>
-
-        {xmlConflictMsg && status === "preliminary" && (
-          <div className="flex items-start gap-2 rounded-2xl border border-[#EBD3A4] bg-[#FBF3E2] p-3 text-xs text-[#6E4B14]">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B0731A]" />
-            <div>
-              <p className="font-semibold">Chặn xuất XML4 chính thức (HTTP 409 Conflict)</p>
-              <p className="mt-0.5 text-[11px]">{xmlConflictMsg}</p>
-            </div>
-          </div>
-        )}
-      </div>
+      <ExportActionsBar
+        reportId={reportId}
+        status={status}
+        isExporting={isExporting}
+        xmlConflictMsg={xmlConflictMsg}
+        onExport={(format, previewOnly, allowPreliminary) => {
+          void handleExport(format, previewOnly, allowPreliminary);
+        }}
+      />
 
       {/* Permanent Medical Disclaimer */}
       <div className="flex items-start gap-2.5 rounded-2xl border border-[#E8D7B4] bg-[#FAF4E8] p-3 text-[11px] leading-relaxed text-[#6E4B14]">

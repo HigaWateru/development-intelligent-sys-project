@@ -1,4 +1,4 @@
-import type { DicomMetadata, MohServiceInfo, ReportStatus } from "../types/api";
+import type { DicomMetadata, MohServiceInfo, ReportStatus } from "../../types";
 
 interface PrintableReportProps {
   reportId: string | null;

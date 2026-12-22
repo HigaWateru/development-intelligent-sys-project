@@ -7,8 +7,7 @@ import {
   Plus,
   Stethoscope,
 } from "lucide-react";
-
-export type AppTab = "diagnose" | "history" | "icd10";
+import type { AppTab } from "../../types";
 
 interface SidebarProps {
   activeTab: AppTab;
