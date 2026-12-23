@@ -15,7 +15,7 @@ htmlcov/
 .env
 .env.local
 
-# Databases & logs
+# Datasets, databases & logs
 *.db
 *.sqlite
 *.sqlite3
@@ -24,12 +24,21 @@ data/*.db
 data/*.sqlite*
 data/raw/
 data/processed/
+dataset/
 
 # Model artifacts (ignore heavy weights, keep README/configs)
+artifacts/checkpoints/
 artifacts/serving/*
 !artifacts/serving/README.md
 artifacts/mlruns/
 mlruns/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.bin
+*.gguf
 
 # Frontend
 frontend/node_modules/

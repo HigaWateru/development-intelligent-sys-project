@@ -90,6 +90,13 @@ class RealInferenceEngine:
             if self._bundle.classifier.cam_weights_path is not None:
                 self._cam_weights = np.load(self._bundle.classifier.cam_weights_path)
 
+            if (
+                self._enable_vlm
+                and self._vlm_runner is not None
+                and hasattr(self._vlm_runner, "load")
+            ):
+                self._vlm_runner.load()
+
             self._load_error = None
             logger.info(
                 "Loaded ONNX classifier from %s on device=%s outputs=%d",
