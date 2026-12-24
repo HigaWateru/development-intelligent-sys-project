@@ -11,19 +11,21 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from src.classification.labeler import CANONICAL_LABELS
-from src.core.schemas import DiseasePrediction
-from src.report_gen.prepare_vlm_dataset import (
+from ai.classification.labeler import CANONICAL_LABELS
+from ai.report_gen.prepare_vlm_dataset import (
     IUxRayVlmDataset,
+    VlmInstructionRecord,
+    balance_vlm_records,
     clean_iuxray_text,
     prepare_vlm_manifests,
 )
-from src.report_gen.prompts import (
+from ai.report_gen.prompts import (
     build_user_prompt,
     format_hints_from_predictions,
     format_target_report,
     parse_report_sections,
 )
+from backend.core.schemas import DiseasePrediction
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"
@@ -38,10 +40,17 @@ def test_prompts_and_section_parser() -> None:
         DiseasePrediction(
             label="Pleural Effusion", probability=0.79, threshold=0.76, positive=True
         ),
+        DiseasePrediction(label="Fracture", probability=0.33, threshold=0.32, positive=True),
         DiseasePrediction(label="No Finding", probability=0.10, threshold=0.36, positive=False),
     ]
     hints = format_hints_from_predictions(preds)
     assert hints == ["Cardiomegaly (score 0.84)", "Pleural Effusion (score 0.79)"]
+    assert (
+        format_hints_from_predictions(
+            [DiseasePrediction(label="Fracture", probability=0.45, threshold=0.32, positive=True)]
+        )
+        == []
+    )
 
     guided = build_user_prompt(hints, guided=True)
     unguided = build_user_prompt(hints, guided=False)
@@ -109,6 +118,33 @@ def test_synthetic_prepare_vlm_manifests_and_dataset(tmp_path: Path) -> None:
     assert item["image"].mode == "RGB"
     assert item["target_text"].startswith("Findings:\n")
     assert "\n\nImpression:\n" in item["target_text"]
+    assert "prompt_guided" in item and "prompt_unguided" in item
+
+
+def test_balance_vlm_records_caps_normal_ratio() -> None:
+    def _rec(uid: str, labels: list[str]) -> VlmInstructionRecord:
+        return VlmInstructionRecord(
+            uid=uid,
+            filename=f"{uid}.png",
+            image_path=f"{uid}.png",
+            positive_labels=labels,
+            classifier_hints=labels,
+            system_prompt="sys",
+            prompt_unguided="u",
+            prompt_guided="g",
+            findings="f",
+            impression="i",
+            target_text="Findings:\nf\n\nImpression:\ni",
+        )
+
+    recs = [_rec(f"p{i}", ["Cardiomegaly"]) for i in range(10)] + [
+        _rec(f"n{i}", ["No Finding"]) for i in range(20)
+    ]
+    balanced = balance_vlm_records(recs, max_normal_ratio=0.5, seed=42)
+    patho_cnt = sum(1 for r in balanced if r.positive_labels != ["No Finding"])
+    norm_cnt = sum(1 for r in balanced if r.positive_labels == ["No Finding"])
+    assert patho_cnt == 10
+    assert norm_cnt == 5
 
 
 @pytest.mark.skipif(

@@ -15,27 +15,27 @@ timm = pytest.importorskip("timm")
 onnx = pytest.importorskip("onnx")
 onnxruntime = pytest.importorskip("onnxruntime")
 
-from src.classification.dataset import (  # noqa: E402
+from ai.classification.dataset import (  # noqa: E402
     IUxRayClassificationDataset,
     compute_pos_weights,
     create_dataloaders,
 )
-from src.classification.export import (  # noqa: E402
+from ai.classification.export import (  # noqa: E402
     export_serving_bundle,
     generate_offline_gradcam_data_url,
 )
-from src.classification.labeler import CANONICAL_LABELS  # noqa: E402
-from src.classification.metrics import (  # noqa: E402
+from ai.classification.labeler import CANONICAL_LABELS  # noqa: E402
+from ai.classification.metrics import (  # noqa: E402
     compute_multilabel_metrics,
     optimize_thresholds,
 )
-from src.classification.models import (  # noqa: E402
+from ai.classification.models import (  # noqa: E402
     BENCHMARK_ARCHITECTURES,
     build_classifier,
     resolve_architecture,
 )
-from src.classification.train import TrainConfig, run_benchmark  # noqa: E402
-from src.pipeline.onnx_engine import RealInferenceEngine  # noqa: E402
+from ai.classification.train import TrainConfig, run_benchmark  # noqa: E402
+from backend.pipeline.onnx_engine import RealInferenceEngine  # noqa: E402
 
 
 def _create_synthetic_processed_dir(base_dir: Path) -> tuple[Path, Path]:

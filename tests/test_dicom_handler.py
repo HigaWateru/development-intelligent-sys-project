@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from src.core.errors import AppError, ErrorCode
-from src.standards.dicom_handler import ingest_medical_image
+from backend.core.errors import AppError, ErrorCode
+from backend.standards.dicom_handler import ingest_medical_image
 from tests.fixtures.dicom_factory import build_synthetic_dicom
 
 

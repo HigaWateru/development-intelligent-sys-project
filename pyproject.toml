@@ -22,6 +22,7 @@ dependencies = [
     "fhir.resources>=7.1",
     "aiosqlite>=0.20",
     "psutil>=5.9",
+    "httpx>=0.27",
 ]
 
 [project.optional-dependencies]
@@ -48,13 +49,12 @@ vlm = [
 dev = [
     "pytest>=8.2",
     "pytest-asyncio>=0.23",
-    "httpx>=0.27",
     "ruff>=0.5",
 ]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["src*"]
+include = ["backend*", "ai*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -11,9 +11,9 @@ peft = pytest.importorskip("peft")
 rouge_score = pytest.importorskip("rouge_score")
 nltk = pytest.importorskip("nltk")
 
-from src.core.schemas import DiseasePrediction  # noqa: E402
-from src.report_gen.metrics import compute_report_metrics  # noqa: E402
-from src.report_gen.runner import QwenVlmRunner, iter_section_chunks  # noqa: E402
+from ai.report_gen.metrics import compute_report_metrics  # noqa: E402
+from ai.report_gen.runner import QwenVlmRunner, iter_section_chunks  # noqa: E402
+from backend.core.schemas import DiseasePrediction  # noqa: E402
 
 
 def test_compute_report_metrics_scores_language_and_clinical_f1() -> None:

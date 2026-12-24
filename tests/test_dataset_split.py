@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from src.classification.labeler import (
+from ai.classification.labeler import (
     CANONICAL_LABELS,
     PATHOLOGY_LABELS,
     extract_14_labels,
     load_catalog_labels,
 )
-from src.classification.prepare_dataset import (
+from ai.classification.prepare_dataset import (
     load_and_merge_iuxray,
     run_pipeline,
     split_records_by_uid,
@@ -57,6 +57,13 @@ def test_labeler_handles_positives_and_negations() -> None:
     assert positive["Support Devices"] == 1
     assert positive["No Finding"] == 0
     assert positive["Pleural Effusion"] == 0
+
+    phrase_match = extract_14_labels(
+        findings="The heart is enlarged. Small amount of left pleural fluid.",
+        impression="Cardiomegaly.",
+    )
+    assert phrase_match["Cardiomegaly"] == 1
+    assert phrase_match["Pleural Effusion"] == 1
 
 
 def test_synthetic_merge_filter_and_zero_leakage_split(tmp_path: Path) -> None:
