@@ -3,6 +3,18 @@ from backend.standards.icd10_mapper import Icd10Mapper
 from backend.standards.vn_translator import translate_cxr_to_vietnamese
 
 AI_DISCLAIMER_VI = "(Bản nháp gợi ý từ AI - cần bác sĩ CĐHA đọc và xác nhận)"
+_BORDERLINE_DELTA = 0.05
+_MODERATE_DELTA = 0.10
+
+
+def _margin_tier(pred: DiseasePrediction) -> tuple[str, float]:
+    """Classify confidence margin Δ = probability - threshold into clinical phrasing tiers."""
+    delta = pred.probability - pred.threshold
+    if delta < _BORDERLINE_DELTA:
+        return "borderline", delta
+    if delta < _MODERATE_DELTA:
+        return "moderate", delta
+    return "high", delta
 
 
 def build_vietnamese_template_report(
@@ -39,7 +51,11 @@ def build_vietnamese_template_report(
     else:
         nf_pred = next((p for p in predictions if p.label == "No Finding"), None)
         sorted_pos = sorted(positives, key=lambda p: p.probability, reverse=True)
-        primary = [p for p in sorted_pos if p.probability >= 0.55]
+        primary = [
+            p
+            for p in sorted_pos
+            if p.probability >= 0.55 or (p.probability - p.threshold) >= _MODERATE_DELTA
+        ]
         if not primary:
             primary = sorted_pos[:1]
         primary_labels = {p.label for p in primary}
@@ -58,20 +74,41 @@ def build_vietnamese_template_report(
         for pred in primary:
             entry = mapper.lookup_label(pred.label)
             prob_pct = round(pred.probability * 100.0, 1)
+            tier, delta = _margin_tier(pred)
+            delta_pct = round(delta * 100.0, 1)
+            delta_sign = "+" if delta_pct >= 0 else ""
+
             if entry:
-                finding_lines.append(
-                    f"- {entry.finding_template_vi} "
-                    f"[{entry.label_vi}: {prob_pct}%, ICD-10: {entry.icd10_code}]"
-                )
+                icd_suffix = f", ICD-10: {entry.icd10_code}" if entry.icd10_code else ""
+                meta = f"[{entry.label_vi}: {prob_pct}%, Δ {delta_sign}{delta_pct}%{icd_suffix}]"
+                if tier == "borderline":
+                    finding_lines.append(
+                        f"- Nghi ngờ mức độ nhẹ / sát ngưỡng {entry.label_vi.lower()}, "
+                        f"cần đối chiếu thêm {meta}."
+                    )
+                elif tier == "moderate":
+                    finding_lines.append(
+                        f"- Gợi ý {entry.label_vi.lower()}: {entry.finding_template_vi} {meta}"
+                    )
+                else:
+                    finding_lines.append(f"- {entry.finding_template_vi} {meta}")
             else:
                 finding_lines.append(f"- Ghi nhận dấu hiệu gợi ý {pred.label} ({prob_pct}%).")
 
         for idx, pred in enumerate(conclusion_preds, start=1):
             entry = mapper.lookup_label(pred.label)
+            tier, _ = _margin_tier(pred)
             if entry:
-                conclusion_items.append(
-                    f"{idx}. {entry.impression_template_vi} ({entry.icd10_code})."
-                )
+                icd_paren = f" ({entry.icd10_code})" if entry.icd10_code else ""
+                if tier == "borderline":
+                    conclusion_items.append(
+                        f"{idx}. Nghi ngờ mức độ nhẹ / sát ngưỡng {entry.label_vi.lower()} "
+                        f"(cần đối chiếu thêm){icd_paren}."
+                    )
+                else:
+                    conclusion_items.append(
+                        f"{idx}. {entry.impression_template_vi}{icd_paren}."
+                    )
             else:
                 conclusion_items.append(f"{idx}. Theo dõi {pred.label}.")
 

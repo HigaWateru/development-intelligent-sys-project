@@ -66,8 +66,30 @@ def test_icd10_mapper_loads_full_catalog() -> None:
     catalog = mapper.get_catalog_response()
     assert len(catalog.pathologies) == 14
     assert mapper.lookup_label("Cardiomegaly").icd10_code == "I51.7"
+    assert mapper.lookup_label("Atelectasis").icd10_code == "J98.1"
     assert mapper.lookup_label("Pleural Effusion").icd10_code == "J90"
     assert mapper.lookup_label("Pneumonia").icd10_code == "J18.9"
+    assert mapper.lookup_label("Lung Lesion").icd10_code == "R91.1"
+    assert mapper.lookup_label("Lung Opacity").icd10_code == "R91.8"
+
+    support = mapper.lookup_label("Support Devices")
+    assert support is not None
+    assert support.icd10_code == ""
+    assert "ống nội khí quản" not in support.finding_template_vi.lower()
+    assert mapper.lookup_icd10("") is None
+
+    # Support Devices alone with No Finding positive should not inject Z96.8
+    preds = mapper.enrich_predictions(
+        [
+            DiseasePrediction(
+                label="Support Devices", probability=0.72, threshold=0.62, positive=True
+            ),
+            DiseasePrediction(
+                label="No Finding", probability=0.60, threshold=0.36, positive=True
+            ),
+        ]
+    )
+    assert mapper.extract_positive_icd10_codes(preds) == ["Z00.0"]
 
 
 def test_xml130_exporter_passes_xsd_validation() -> None:

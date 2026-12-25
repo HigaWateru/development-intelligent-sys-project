@@ -152,3 +152,34 @@ def test_multiline_one_item_per_line() -> None:
     assert ket_luan_lines[0].startswith("1. ")
     assert ket_luan_lines[1].startswith("2. ")
 
+
+def test_margin_delta_adjusts_clinical_assertiveness() -> None:
+    mapper = Icd10Mapper(Path("configs/moh_catalog.yaml"))
+    preds = mapper.enrich_predictions(
+        [
+            DiseasePrediction(
+                label="Cardiomegaly", probability=0.655, threshold=0.56, positive=True
+            ),
+            DiseasePrediction(
+                label="Lung Lesion", probability=0.578, threshold=0.56, positive=True
+            ),
+            DiseasePrediction(
+                label="Support Devices", probability=0.75, threshold=0.62, positive=True
+            ),
+        ]
+    )
+    report = build_vietnamese_template_report(preds, mapper, view_position="PA")
+    mo_ta_lines = {line.lower(): line for line in report.mo_ta_vi.splitlines()}
+
+    lesion_line = next(v for k, v in mo_ta_lines.items() if "nốt mờ phổi" in k)
+    assert "nghi ngờ mức độ nhẹ / sát ngưỡng" in lesion_line.lower()
+    assert "phát hiện nốt mờ" not in lesion_line.lower()
+    assert "R91.1" in lesion_line
+
+    support_line = next(v for k, v in mo_ta_lines.items() if "cản quang" in k)
+    assert "ống nội khí quản" not in support_line.lower()
+    assert "ICD-10:" not in support_line
+
+    assert "nghi ngờ mức độ nhẹ / sát ngưỡng" in report.ket_luan_vi.lower()
+    assert "Z96.8" not in report.ket_luan_vi
+

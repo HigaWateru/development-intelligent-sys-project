@@ -17,6 +17,8 @@ htmlcov/
 
 # Datasets, databases & logs
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 *.log
@@ -32,6 +34,7 @@ artifacts/serving/*
 !artifacts/serving/README.md
 artifacts/mlruns/
 mlruns/
+mlartifacts/
 *.pt
 *.pth
 *.ckpt
@@ -46,7 +49,9 @@ frontend/dist/
 frontend/.vite/
 frontend/*.local
 
-# IDE & OS
+# Office temp files, IDE & OS
+~$*.docx
+~$*.xlsx
 .vscode/
 .idea/
 .DS_Store

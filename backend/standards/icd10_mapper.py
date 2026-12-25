@@ -34,7 +34,9 @@ class Icd10Mapper:
         self._by_label = {e.ai_label.lower(): e for e in self.entries}
         self._by_icd10 = {}
         for entry in self.entries:
-            self._by_icd10.setdefault(entry.icd10_code.upper(), entry)
+            code = entry.icd10_code.strip().upper()
+            if code:
+                self._by_icd10.setdefault(code, entry)
 
     def lookup_label(self, ai_label: str) -> CatalogEntry | None:
         return self._by_label.get(ai_label.strip().lower())
@@ -76,9 +78,14 @@ class Icd10Mapper:
         self, predictions: list[DiseasePrediction]
     ) -> list[str]:
         positives = [p for p in predictions if p.positive and p.label != "No Finding"]
+        no_finding_pred = next((p for p in predictions if p.label == "No Finding"), None)
+        no_finding = self.lookup_label("No Finding")
+        default_nf = (
+            [no_finding.icd10_code] if (no_finding and no_finding.icd10_code) else ["Z00.0"]
+        )
+
         if not positives:
-            no_finding = self.lookup_label("No Finding")
-            return [no_finding.icd10_code] if no_finding else ["Z00.0"]
+            return default_nf
 
         codes: list[str] = []
         for pred in positives:
@@ -88,6 +95,9 @@ class Icd10Mapper:
                 code = entry.icd10_code if entry else ""
             if code and code not in codes:
                 codes.append(code)
+
+        if not codes and no_finding_pred is not None and no_finding_pred.positive:
+            return default_nf
         return codes
 
     def get_catalog_response(self) -> MohCatalogResponse:

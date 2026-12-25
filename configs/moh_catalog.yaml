@@ -65,9 +65,9 @@ pathologies:
 
   - ai_label: "Lung Lesion"
     label_vi: "Tổn thương / nốt mờ phổi"
-    icd10_code: "R91.8"
-    icd10_name_vi: "Bất thường không đặc hiệu trên chẩn đoán hình ảnh phổi"
-    finding_template_vi: "Phát hiện nốt mờ / tổn thương khu trú ở nhu mô phổi cần khảo sát thêm."
+    icd10_code: "R91.1"
+    icd10_name_vi: "Nốt mờ phổi đơn độc / tổn thương khu trú trên CĐHA phổi"
+    finding_template_vi: "Nốt mờ / tổn thương khu trú ở nhu mô phổi cần khảo sát thêm."
     impression_template_vi: "Theo dõi tổn thương / nốt mờ phổi"
 
   - ai_label: "Lung Opacity"
@@ -113,8 +113,8 @@ pathologies:
     impression_template_vi: "Theo dõi tràn khí màng phổi (cần đánh giá khẩn)"
 
   - ai_label: "Support Devices"
-    label_vi: "Có thiết bị hỗ trợ y tế"
-    icd10_code: "Z96.8"
-    icd10_name_vi: "Sự hiện diện của thiết bị cấy ghép/hỗ trợ khác"
-    finding_template_vi: "Ghi nhận hình ảnh dụng cụ/thiết bị hỗ trợ y tế (ống nội khí quản, catheter, điện cực...)."
-    impression_template_vi: "Có thiết bị hỗ trợ y tế trên phim"
+    label_vi: "Vật thể / thiết bị cản quang"
+    icd10_code: ""
+    icd10_name_vi: "Quan sát kỹ thuật (chỉ gắn mã cấy ghép như Z96.8/Z95.0 khi bác sĩ xác nhận)"
+    finding_template_vi: "Ghi nhận hình ảnh vật thể / thiết bị cản quang trên trường chụp (có thể là thiết bị hỗ trợ y tế, điện cực ngoài da, dụng cụ hoặc nhiễu ảnh), cần đối chiếu lâm sàng."
+    impression_template_vi: "Có vật thể / thiết bị cản quang trên phim (đối chiếu lâm sàng)"

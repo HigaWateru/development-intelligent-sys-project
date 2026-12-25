@@ -30,7 +30,7 @@ export function Icd10CatalogPage() {
   const services = catalogResponse?.services ?? [];
 
   const uniqueCodeCount = useMemo(
-    () => new Set(pathologies.map((p) => p.icd10_code)).size,
+    () => new Set(pathologies.map((p) => p.icd10_code.trim()).filter(Boolean)).size,
     [pathologies]
   );
 
